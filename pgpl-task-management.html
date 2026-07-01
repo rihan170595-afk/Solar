@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E" />
+<title>PGPL — Task Management System (Standalone)</title>
+<style>
+:root{
+  --brand:#1b7a43;--brand-dark:#135c32;--brand-light:#e4f2e9;--brand-accent:#2fbf71;
+  --bg:#f4f6f8;--surface:#fff;--text:#1f2933;--muted:#6b7683;--border:#e3e8ee;
+  --shadow:0 1px 3px rgba(16,24,40,.06),0 1px 2px rgba(16,24,40,.04);
+  --shadow-lg:0 10px 30px rgba(16,24,40,.12);--radius:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+button{font-family:inherit;cursor:pointer}
+.app{display:flex;min-height:100vh}
+.sidebar{width:264px;flex-shrink:0;background:linear-gradient(180deg,var(--brand-dark),var(--brand));color:#eafaf0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.sidebar__brand{padding:20px 20px 16px;border-bottom:1px solid rgba(255,255,255,.14)}
+.sidebar__brand h1{font-size:18px;margin:0;font-weight:700}
+.sidebar__brand p{margin:4px 0 0;font-size:11.5px;opacity:.82}
+.sidebar__section{padding:14px 14px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.8px;opacity:.7}
+.nav-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 16px;margin:2px 8px;border-radius:8px;color:#eafaf0;border:none;background:transparent;width:calc(100% - 16px);text-align:left;font-size:13.5px;transition:background .15s}
+.nav-item:hover{background:rgba(255,255,255,.12)}
+.nav-item.active{background:rgba(255,255,255,.22);font-weight:600}
+.nav-item__label{display:flex;align-items:center;gap:9px;min-width:0}
+.nav-item__label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-badge{background:rgba(255,255,255,.22);border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;flex-shrink:0}
+.sidebar__footer{margin-top:auto;padding:14px 18px;font-size:11px;opacity:.75;border-top:1px solid rgba(255,255,255,.14)}
+.sidebar__footer a{color:#eafaf0;cursor:pointer;text-decoration:underline}
+.main{flex:1;min-width:0}
+.content{padding:24px 28px 40px;max-width:1400px;width:100%}
+.page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.page-head h2{margin:0;font-size:22px}
+.page-head .subtitle{margin:6px 0 0;color:var(--muted);font-size:13px}
+.page-head__actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{border:1px solid var(--border);background:var(--surface);color:var(--text);padding:9px 16px;border-radius:9px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:all .15s}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn--primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn--primary:hover{background:var(--brand-dark);border-color:var(--brand-dark);color:#fff}
+.btn--sm{padding:5px 10px;font-size:12.5px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:22px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+.stat-card__label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.stat-card__value{font-size:30px;font-weight:700;margin-top:4px;line-height:1.1}
+.stat-card__sub{font-size:12px;color:var(--muted);margin-top:2px}
+.stat-card--accent{border-top:3px solid var(--brand)}
+.stat-card--warn .stat-card__value{color:#d84315}
+.stat-card--danger .stat-card__value{color:#c62828}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:22px}
+.panel__head{padding:14px 18px;border-bottom:1px solid var(--border);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:space-between}
+.panel__body{padding:18px}
+.panel-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media (max-width:900px){.panel-grid{grid-template-columns:1fr}}
+.health{display:inline-flex;align-items:center;gap:7px;font-weight:700;padding:5px 14px;border-radius:999px;font-size:13px}
+.health::before{content:'\25CF'}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:18px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.field select,.field input,.field textarea{border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13.5px;background:var(--surface);color:var(--text);min-width:150px;font-family:inherit}
+.field select:focus,.field input:focus,.field textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(27,122,67,.12)}
+.table-wrap{overflow-x:auto}
+table.tasks{width:100%;border-collapse:collapse;font-size:13px}
+table.tasks th{text-align:left;padding:11px 12px;background:var(--brand-light);color:var(--brand-dark);font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.3px;border-bottom:1px solid var(--border);white-space:nowrap}
+table.tasks td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+table.tasks tr:hover td{background:#fafcfb}
+table.tasks tr.overdue td{background:#fff8f6}
+.td-desc{max-width:360px}
+.td-code{font-weight:700;color:var(--brand-dark);white-space:nowrap}
+.muted-cell{color:var(--muted)}
+.row-actions{display:flex;gap:6px;white-space:nowrap}
+.icon-btn{border:1px solid var(--border);background:var(--surface);border-radius:7px;padding:5px 8px;font-size:12px;line-height:1}
+.icon-btn:hover{border-color:var(--brand)}
+.chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;color:#fff}
+.chip--overdue{background:#b71c1c;margin-left:6px}
+.progress{width:92px;height:8px;background:var(--border);border-radius:999px;overflow:hidden}
+.progress__fill{height:100%;background:var(--brand-accent);border-radius:999px}
+.progress-label{font-size:11px;color:var(--muted);margin-top:3px}
+.perf-bar{height:8px;background:var(--border);border-radius:999px;overflow:hidden;min-width:120px}
+.perf-bar__fill{height:100%;background:var(--brand)}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar-row{display:grid;grid-template-columns:120px 1fr 34px;align-items:center;gap:10px;font-size:12.5px}
+.bar-track{height:16px;background:#eef1f4;border-radius:6px;overflow:hidden}
+.bar-fill{height:100%;border-radius:6px}
+.bar-count{text-align:right;font-weight:600;color:var(--muted)}
+.modal-overlay{position:fixed;inset:0;background:rgba(16,24,40,.5);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50;overflow-y:auto}
+.modal{background:var(--surface);border-radius:14px;width:100%;max-width:640px;box-shadow:var(--shadow-lg)}
+.modal__head{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal__head h3{margin:0;font-size:17px}
+.modal__close{background:none;border:none;font-size:22px;color:var(--muted);line-height:1}
+.modal__body{padding:22px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.form-grid .full{grid-column:1/-1}
+.modal__foot{padding:16px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+.form-error{background:#fdecec;color:#b71c1c;border:1px solid #f3c6c6;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.empty-state{text-align:center;padding:48px 20px;color:var(--muted)}
+.empty-state__icon{font-size:40px}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--text);color:#fff;padding:12px 18px;border-radius:10px;box-shadow:var(--shadow-lg);font-size:13.5px;z-index:100}
+.toast--error{background:#c62828}
+.req{color:#c62828}
+.field textarea{min-height:70px;resize:vertical}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ============================ Seed data ============================ */
+const SEED = {"departments": [{"name": "EPMO", "function": "Enterprise Project Management Office", "hod": "Krunal Patel (Additional Director)"}, {"name": "Projects", "function": "Project Execution & Delivery", "hod": "Head - Projects"}, {"name": "Project Development", "function": "Greenfield Site Identification & Development", "hod": "Head - Project Development"}, {"name": "Business Development", "function": "Growth, Bids & Client Acquisition", "hod": "Head - Business Development"}, {"name": "HR & Admin", "function": "Human Resources & Administration", "hod": "Head - HR & Admin"}, {"name": "Finance", "function": "Finance, Accounts & Treasury", "hod": "Head - Finance"}, {"name": "Design and Engineering", "function": "Design, Engineering & BOQ", "hod": "Head - Design & Engineering"}, {"name": "Procurement", "function": "Procurement & Supply Chain", "hod": "Head - Procurement"}, {"name": "Legal", "function": "Legal, Contracts & Compliance", "hod": "Head - Legal"}, {"name": "QHSE", "function": "Quality, Health, Safety & Environment", "hod": "Head - QHSE"}, {"name": "Land", "function": "Land Acquisition & Aggregation", "hod": "Head - Land"}], "tasks": [{"task_code": "EPM-001", "department": "EPMO", "employee": "Rohan Rathod", "manager": "Krunal Patel", "description": "Build full IRR/DSCR bankability model for 2.5 MWdc Gujarat solar IPP under multiple PPA & capital structure scenarios", "priority": "High", "start_date": "2026-06-16", "due_date": "2026-07-15", "status": "In Progress", "percent_complete": 55, "project_ref": "Gujarat Solar IPP 2.5 MWdc", "dependency": "Awaiting updated PPA tariff assumptions", "remarks": "Stress-test merchant tail exposure"}, {"task_code": "EPM-002", "department": "EPMO", "employee": "Rohan Rathod", "manager": "Krunal Patel", "description": "Regulatory clearance mapping (ESZ, CRZ, forest, raptor flyway) for Mota Asrana wind site", "priority": "High", "start_date": "2026-06-18", "due_date": "2026-07-31", "status": "In Progress", "percent_complete": 40, "project_ref": "Mota Asrana Wind", "dependency": "State Forest Dept response pending", "remarks": "Flyway study may extend timeline"}, {"task_code": "EPM-003", "department": "EPMO", "employee": "Rohan Rathod", "manager": "Krunal Patel", "description": "Compile EPC/IPP tender operating manual (SECI, NTPC REL, GUVNL, NHPC frameworks)", "priority": "Medium", "start_date": "2026-06-16", "due_date": "2026-07-10", "status": "In Progress", "percent_complete": 70, "project_ref": "Tender Playbook", "dependency": "None", "remarks": "Final leadership review pending"}, {"task_code": "EPM-004", "department": "EPMO", "employee": "Rohan Rathod", "manager": "Krunal Patel", "description": "NTPC/NHPC qualification strategy incl. Gujarat solar SPV acquisition analysis (Roha Dyechem priority)", "priority": "High", "start_date": "2026-07-01", "due_date": "2026-08-15", "status": "Not Started", "percent_complete": 15, "project_ref": "Track Record Build-Out", "dependency": "Awaiting acquisition budget approval", "remarks": "Confidential"}, {"task_code": "EPM-005", "department": "EPMO", "employee": "Rohan Rathod", "manager": "Krunal Patel", "description": "Techno-commercial EPC proposal for Trillium Energies 2.5 MWp solar plant", "priority": "Medium", "start_date": "2026-06-16", "due_date": "2026-06-28", "status": "Completed", "percent_complete": 100, "project_ref": "Trillium 2.5 MWp", "dependency": "None", "remarks": "Submitted; awaiting client"}, {"task_code": "EPM-006", "department": "EPMO", "employee": "Priya Sharma", "manager": "Krunal Patel", "description": "Solar land procurement coordination for 26 MW project near Samarwada substation", "priority": "Medium", "start_date": "2026-06-20", "due_date": "2026-07-25", "status": "In Progress", "percent_complete": 35, "project_ref": "26 MW Samarwada", "dependency": "Title clearance from aggregator pending", "remarks": ""}, {"task_code": "EPM-007", "department": "EPMO", "employee": "Priya Sharma", "manager": "Krunal Patel", "description": "Develop utility-scale solar BOQs (100 MW & 300 MW) as multi-sheet workbooks", "priority": "Medium", "start_date": "2026-06-16", "due_date": "2026-06-30", "status": "Completed", "percent_complete": 100, "project_ref": "100/300 MW BOQ", "dependency": "None", "remarks": "Now standard templates"}, {"task_code": "EPM-008", "department": "EPMO", "employee": "Amit Desai", "manager": "Krunal Patel", "description": "Track salary disbursement status; escalate delayed payroll to HR & Finance", "priority": "Critical", "start_date": "2026-06-16", "due_date": "2026-06-30", "status": "Delayed", "percent_complete": 20, "project_ref": "Internal Payroll", "dependency": "Awaiting Finance confirmation", "remarks": "Escalated; monitor"}, {"task_code": "EPM-009", "department": "EPMO", "employee": "Amit Desai", "manager": "Krunal Patel", "description": "Prepare weekly EPMO portfolio status roll-up for leadership review", "priority": "Medium", "start_date": "2026-06-16", "due_date": "2026-07-05", "status": "In Progress", "percent_complete": 50, "project_ref": "Internal Reporting", "dependency": "None", "remarks": ""}, {"task_code": "PRO-001", "department": "Projects", "employee": "Vikram Joshi", "manager": "Head - Projects", "description": "Track EPC execution progress against baseline schedule for active wind/solar sites", "priority": "High", "start_date": "2026-06-16", "due_date": "2026-08-30", "status": "In Progress", "percent_complete": 45, "project_ref": "Active Sites", "dependency": "", "remarks": ""}, {"task_code": "PRO-002", "department": "Projects", "employee": "Vikram Joshi", "manager": "Head - Projects", "description": "Coordinate commissioning readiness checklist for upcoming COD milestones", "priority": "High", "start_date": "2026-07-05", "due_date": "2026-09-15", "status": "Not Started", "percent_complete": 0, "project_ref": "COD Milestones", "dependency": "Awaiting equipment delivery", "remarks": ""}, {"task_code": "PRO-003", "department": "Projects", "employee": "Sneha Patel", "manager": "Head - Projects", "description": "Weekly site progress reporting and slippage analysis", "priority": "Medium", "start_date": "2026-06-16", "due_date": "2026-08-30", "status": "In Progress", "percent_complete": 60, "project_ref": "Active Sites", "dependency": "", "remarks": ""}, {"task_code": "PRO-001", "department": "Project Development", "employee": "Rahul Mehta", "manager": "Head - Project Development", "description": "Identify & shortlist greenfield sites for wind/solar hybrid in Gujarat", "priority": "High", "start_date": "2026-06-16", "due_date": "2026-08-15", "status": "In Progress", "percent_complete": 30, "project_ref": "Site Pipeline", "dependency": "", "remarks": ""}, {"task_code": "PRO-002", "department": "Project Development", "employee": "Kavya Nair", "manager": "Head - Project Development", "description": "Coordinate wind resource & irradiance data assessment for shortlisted sites", "priority": "Medium", "start_date": "2026-07-10", "due_date": "2026-09-01", "status": "Not Started", "percent_complete": 0, "project_ref": "Site Pipeline", "dependency": "Pending site shortlist", "remarks": ""}, {"task_code": "BUS-001", "department": "Business Development", "employee": "Arjun Shah", "manager": "Head - Business Development", "description": "Track SECI/GUVNL/NTPC REL tender pipeline & bid submission calendar", "priority": "High", "start_date": "2026-06-16", "due_date": "2026-08-30", "status": "In Progress", "percent_complete": 50, "project_ref": "Bid Pipeline", "dependency": "", "remarks": ""}, {"task_code": "BUS-002", "department": "Business Development", "employee": "Neha Trivedi", "manager": "Head - Business Development", "description": "Client relationship management for existing IPP & captive power clients", "priority": "Medium", "start_date": "2026-06-16", "due_date": "2026-08-30", "status": "In Progress", "percent_complete": 60, "project_ref": "Client Portfolio", "dependency": "", "remarks": ""}, {"task_code": "HR -001", "department": "HR & Admin", "employee": "Meera Iyer", "manager": "Head - HR & Admin", "description": "Resolve delayed salary disbursement cycle; communicate revised payroll schedule", "priority": "Critical", "start_date": "2026-06-16", "due_date": "2026-07-05", "status": "In Progress", "percent_complete": 25, "project_ref": "Payroll", "dependency": "Escalated by EPMO", "remarks": "High visibility"}, {"task_code": "HR -002", "department": "HR & Admin", "employee": "Sanjay Rao", "manager": "Head - HR & Admin", "description": "Finalize onboarding & probation documentation for recent EPMO hires", "priority": "Medium", "start_date": "2026-07-01", "due_date": "2026-07-20", "status": "Not Started", "percent_complete": 0, "project_ref": "Onboarding", "dependency": "", "remarks": ""}, {"task_code": "FIN-001", "department": "Finance", "employee": "Deepak Modi", "manager": "Head - Finance", "description": "Release pending salary payments & clear payroll backlog", "priority": "Critical", "start_date": "2026-06-16", "due_date": "2026-07-05", "status": "In Progress", "percent_complete": 20, "project_ref": "Payroll", "dependency": "", "remarks": "Coordinate with HR"}, {"task_code": "FIN-002", "department": "Finance", "employee": "Anita Verma", "manager": "Head - Finance", "description": "Review bankability assumptions in solar IPP model prepared by EPMO", "priority": "Medium", "start_date": "2026-07-16", "due_date": "2026-07-31", "status": "Not Started", "percent_complete": 0, "project_ref": "Gujarat Solar IPP 2.5 MWdc", "dependency": "Awaiting model handover", "remarks": ""}, {"task_code": "DES-001", "department": "Design and Engineering", "employee": "Rohit Bhatt", "manager": "Head - Design & Engineering", "description": "Review & validate 100/300 MW solar BOQ workbooks submitted by EPMO", "priority": "Medium", "start_date": "2026-07-05", "due_date": "2026-07-25", "status": "Not Started", "percent_complete": 0, "project_ref": "100/300 MW BOQ", "dependency": "Awaiting EPMO handover", "remarks": ""}, {"task_code": "DES-002", "department": "Design and Engineering", "employee": "Pooja Shah", "manager": "Head - Design & Engineering", "description": "Prepare civil structural drawings for Mota Asrana wind foundation design", "priority": "High", "start_date": "2026-08-01", "due_date": "2026-09-15", "status": "Not Started", "percent_complete": 0, "project_ref": "Mota Asrana Wind", "dependency": "Pending regulatory clearance", "remarks": ""}, {"task_code": "PRO-001", "department": "Procurement", "employee": "Nikhil Jain", "manager": "Head - Procurement", "description": "Vendor empanelment for WTG & BOS equipment suppliers", "priority": "Medium", "start_date": "2026-06-16", "due_date": "2026-08-15", "status": "In Progress", "percent_complete": 40, "project_ref": "Vendor Base", "dependency": "", "remarks": ""}, {"task_code": "PRO-002", "department": "Procurement", "employee": "Ritu Kapoor", "manager": "Head - Procurement", "description": "Finalize procurement plan aligned to 26 MW Samarwada BOQ", "priority": "Medium", "start_date": "2026-07-25", "due_date": "2026-08-30", "status": "Not Started", "percent_complete": 0, "project_ref": "26 MW Samarwada", "dependency": "Awaiting land title clearance", "remarks": ""}, {"task_code": "LEG-001", "department": "Legal", "employee": "Advait Kulkarni", "manager": "Head - Legal", "description": "Review PPA & capital structure legal terms for solar IPP scenarios", "priority": "High", "start_date": "2026-07-16", "due_date": "2026-08-05", "status": "Not Started", "percent_complete": 0, "project_ref": "Gujarat Solar IPP 2.5 MWdc", "dependency": "Awaiting finance model", "remarks": ""}, {"task_code": "LEG-002", "department": "Legal", "employee": "Simran Gill", "manager": "Head - Legal", "description": "Draft land lease/sale agreements for Samarwada substation project", "priority": "Medium", "start_date": "2026-06-20", "due_date": "2026-08-01", "status": "In Progress", "percent_complete": 30, "project_ref": "26 MW Samarwada", "dependency": "", "remarks": ""}, {"task_code": "QHS-001", "department": "QHSE", "employee": "Farhan Sheikh", "manager": "Head - QHSE", "description": "ESZ/CRZ & raptor flyway environmental risk review for Mota Asrana", "priority": "High", "start_date": "2026-06-18", "due_date": "2026-07-31", "status": "In Progress", "percent_complete": 35, "project_ref": "Mota Asrana Wind", "dependency": "Coordinating with EPMO", "remarks": ""}, {"task_code": "QHS-002", "department": "QHSE", "employee": "Divya Menon", "manager": "Head - QHSE", "description": "Site safety audit for active wind/solar execution sites", "priority": "Medium", "start_date": "2026-07-10", "due_date": "2026-08-20", "status": "Not Started", "percent_complete": 0, "project_ref": "Active Sites", "dependency": "", "remarks": ""}], "statuses": ["Not Started", "In Progress", "On Hold", "Blocked", "Completed", "Delayed"], "priorities": ["Critical", "High", "Medium", "Low"]};
+
+/* ============================ State ============================ */
+const LS_KEY = 'pgpl_tasks_v1';
+const STATUS_COLORS={'Not Started':'#607d8b','In Progress':'#1976d2','On Hold':'#f59e0b','Blocked':'#e53935','Completed':'#2e7d32','Delayed':'#d84315'};
+const PRIORITY_COLORS={Critical:'#c62828',High:'#ef6c00',Medium:'#1565c0',Low:'#607d8b'};
+const DONE=new Set(['Completed']);
+const AT_RISK=new Set(['Delayed','Blocked']);
+
+let state={ tasks:[], view:'dashboard', dashFilters:{department:'(All)',employee:'(All)'}, deptFilters:{} };
+
+function loadTasks(){
+  let raw=null;
+  try{ raw=localStorage.getItem(LS_KEY); }catch(e){}
+  if(raw){ try{ return JSON.parse(raw); }catch(e){} }
+  return SEED.tasks.map((t,i)=>({id:i+1, ...t}));
+}
+function saveTasks(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state.tasks)); }catch(e){} }
+function nextId(){ return state.tasks.reduce((m,t)=>Math.max(m,t.id),0)+1; }
+function resetData(){ if(confirm('Reset all tasks to the original workbook data? This clears your local changes.')){ state.tasks=SEED.tasks.map((t,i)=>({id:i+1,...t})); saveTasks(); render(); toast('Data reset to workbook defaults'); } }
+
+/* ============================ Helpers ============================ */
+const $=(sel,el=document)=>el.querySelector(sel);
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function todayISO(){return new Date().toISOString().slice(0,10);}
+function isOverdue(t){return !!(t.due_date && t.due_date<todayISO() && !DONE.has(t.status));}
+function fmtDate(iso){ if(!iso) return '—'; const d=new Date(iso+'T00:00:00'); if(isNaN(d)) return iso; return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+function pct(v){return Math.round((v||0)*100)+'%';}
+let toastTimer=null;
+function toast(msg,type){ let el=$('#toast'); if(!el){ el=document.createElement('div'); el.id='toast'; document.body.appendChild(el);} el.className='toast'+(type==='error'?' toast--error':''); el.textContent=msg; el.style.display='block'; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{el.style.display='none';},3000); }
+
+function departmentsWithCounts(){
+  return SEED.departments.map(d=>{
+    const list=state.tasks.filter(t=>t.department===d.name);
+    return {...d, total:list.length, completed:list.filter(t=>DONE.has(t.status)).length};
+  });
+}
+function employeesFor(dept){
+  const list=(!dept||dept==='(All)')?state.tasks:state.tasks.filter(t=>t.department===dept);
+  return [...new Set(list.map(t=>t.employee))].sort();
+}
+function applyFilters(tasks,f){
+  return tasks.filter(t=>{
+    if(f.department && f.department!=='(All)' && t.department!==f.department) return false;
+    if(f.employee && f.employee!=='(All)' && t.employee!==f.employee) return false;
+    if(f.status && f.status!=='(All)' && t.status!==f.status) return false;
+    if(f.priority && f.priority!=='(All)' && t.priority!==f.priority) return false;
+    if(f.search){ const q=f.search.toLowerCase(); const hay=[t.description,t.task_code,t.project_ref,t.employee].join(' ').toLowerCase(); if(!hay.includes(q)) return false; }
+    return true;
+  });
+}
+function computeStats(tasks){
+  const total=tasks.length;
+  const completed=tasks.filter(t=>DONE.has(t.status)).length;
+  const inProgress=tasks.filter(t=>t.status==='In Progress').length;
+  const open=total-completed;
+  const overdue=tasks.filter(isOverdue).length;
+  const atRisk=tasks.filter(t=>AT_RISK.has(t.status)).length;
+  const highCritOpen=tasks.filter(t=>!DONE.has(t.status)&&(t.priority==='High'||t.priority==='Critical')).length;
+  const avg=total?tasks.reduce((s,t)=>s+(t.percent_complete||0),0)/total:0;
+  const rate=total?completed/total:0;
+  let health='Healthy'; if(overdue>0||atRisk>0) health='At Risk'; if(overdue>=3||atRisk>=3) health='Critical';
+  return {total,completed,inProgress,open,overdue,atRisk,highCritOpen,avg,rate,health};
+}
+
+/* ============================ Render ============================ */
+function render(){
+  const app=$('#app');
+  app.innerHTML=`<div class="app">${sidebarHTML()}<main class="main">${state.view==='dashboard'?dashboardHTML():departmentHTML(state.view)}</main></div>`;
+  wire();
+}
+function sidebarHTML(){
+  const depts=departmentsWithCounts();
+  return `<aside class="sidebar">
+    <div class="sidebar__brand"><h1>⚡ PGPL</h1><p>Patel Greentech Private Limited<br/>Task Management System</p></div>
+    <button class="nav-item ${state.view==='dashboard'?'active':''}" data-nav="dashboard"><span class="nav-item__label">📊 <span>Master Dashboard</span></span></button>
+    <div class="sidebar__section">Departments</div>
+    ${depts.map(d=>`<button class="nav-item ${state.view===d.name?'active':''}" data-nav="${esc(d.name)}"><span class="nav-item__label"><span>${esc(d.name)}</span></span><span class="nav-badge">${d.total}</span></button>`).join('')}
+    <div class="sidebar__footer">Renewable Energy · Enterprise TMS<br/><a id="resetBtn">Reset to workbook data</a><br/>© ${new Date().getFullYear()} PGPL</div>
+  </aside>`;
+}
+function statCard(label,value,sub,variant){
+  return `<div class="stat-card ${variant?'stat-card--'+variant:''}"><div class="stat-card__label">${esc(label)}</div><div class="stat-card__value">${value}</div>${sub!=null?`<div class="stat-card__sub">${esc(sub)}</div>`:''}</div>`;
+}
+function selectHTML(id,value,options,allLabel){
+  const opts=[`<option value="(All)">${allLabel||'(All)'}</option>`].concat(options.map(o=>`<option value="${esc(o)}" ${o===value?'selected':''}>${esc(o)}</option>`));
+  return `<select id="${id}">${opts.join('')}</select>`;
+}
+function barChart(items,colors){
+  const max=Math.max(1,...items.map(i=>i.count));
+  return `<div class="bars">${items.map(i=>`<div class="bar-row"><div>${esc(i.label)}</div><div class="bar-track"><div class="bar-fill" style="width:${(i.count/max)*100}%;background:${colors[i.label]||'#607d8b'}"></div></div><div class="bar-count">${i.count}</div></div>`).join('')}</div>`;
+}
+function healthBadge(h){ const m={'Healthy':{b:'#e6f4ea',c:'#1e7e34'},'At Risk':{b:'#fff4e5',c:'#b26a00'},'Critical':{b:'#fdecec',c:'#c62828'}}[h]; return `<span class="health" style="background:${m.b};color:${m.c}">${h}</span>`; }
+
+function dashboardHTML(){
+  const f=state.dashFilters;
+  const tasks=applyFilters(state.tasks,f);
+  const s=computeStats(tasks);
+  const statusItems=SEED.statuses.map(st=>({label:st,count:tasks.filter(t=>t.status===st).length}));
+  const prioItems=SEED.priorities.map(p=>({label:p,count:tasks.filter(t=>t.priority===p).length}));
+  // dept performance respects employee filter but not department
+  const scoped=applyFilters(state.tasks,{...f,department:'(All)'});
+  const byDept={};
+  scoped.forEach(t=>{ const d=byDept[t.department]||(byDept[t.department]={department:t.department,total:0,completed:0,open:0,overdue:0}); d.total++; if(DONE.has(t.status))d.completed++; else d.open++; if(isOverdue(t))d.overdue++; });
+  const perf=Object.values(byDept).map(d=>({...d,rate:d.total?d.completed/d.total:0})).sort((a,b)=>b.total-a.total);
+  const emps=employeesFor(f.department);
+  const exportLabel=f.department==='(All)'?'(All Departments)':'('+f.department+')';
+  return `<div class="content">
+    <div class="page-head">
+      <div><h2>Portfolio Command Center</h2><p class="subtitle">Company-wide task portfolio rollup across all departments · Reporting date ${fmtDate(todayISO())}</p></div>
+      <div class="page-head__actions"><button class="btn btn--primary" id="dashExport">⬇️ Download Excel ${exportLabel}</button></div>
+    </div>
+    <div class="filters">
+      <div class="field"><label>Department</label>${selectHTML('dashDept',f.department,SEED.departments.map(d=>d.name))}</div>
+      <div class="field"><label>Employee</label>${selectHTML('dashEmp',f.employee,emps)}</div>
+    </div>
+    <div class="stat-grid">
+      ${statCard('Total Tasks',s.total,null,'accent')}
+      ${statCard('Completed',s.completed,pct(s.rate)+' completion rate')}
+      ${statCard('In Progress',s.inProgress)}
+      ${statCard('Open (Not Done)',s.open)}
+      ${statCard('Overdue',s.overdue,null,s.overdue?'danger':null)}
+      ${statCard('At Risk (Del+Blk)',s.atRisk,null,s.atRisk?'warn':null)}
+      ${statCard('Avg % Complete',pct(s.avg/100))}
+      ${statCard('High/Critical Open',s.highCritOpen)}
+    </div>
+    <div class="panel"><div class="panel__head"><span>Portfolio Health</span>${healthBadge(s.health)}</div></div>
+    <div class="panel-grid">
+      <div class="panel"><div class="panel__head">Status Distribution</div><div class="panel__body">${barChart(statusItems,STATUS_COLORS)}</div></div>
+      <div class="panel"><div class="panel__head">Priority Distribution</div><div class="panel__body">${barChart(prioItems,PRIORITY_COLORS)}</div></div>
+    </div>
+    <div class="panel"><div class="panel__head">Department Performance</div><div class="panel__body table-wrap">
+      <table class="tasks"><thead><tr><th>Department</th><th>Total</th><th>Completed</th><th>Open</th><th>Overdue</th><th>Completion %</th></tr></thead><tbody>
+      ${perf.length?perf.map(d=>`<tr><td class="td-code">${esc(d.department)}</td><td>${d.total}</td><td>${d.completed}</td><td>${d.open}</td><td>${d.overdue}</td><td><div style="display:flex;align-items:center;gap:10px"><div class="perf-bar"><div class="perf-bar__fill" style="width:${pct(d.rate)}"></div></div><span style="font-size:12px;color:var(--muted)">${pct(d.rate)}</span></div></td></tr>`).join(''):'<tr><td colspan="6" class="muted-cell">No tasks for the current filters.</td></tr>'}
+      </tbody></table>
+    </div></div>
+  </div>`;
+}
+
+function departmentHTML(name){
+  const dept=SEED.departments.find(d=>d.name===name);
+  const f=state.deptFilters[name]||{};
+  const tasks=applyFilters(state.tasks,{...f,department:name});
+  const s=computeStats(tasks);
+  const emps=employeesFor(name);
+  return `<div class="content">
+    <div class="page-head">
+      <div><h2>${esc(dept.name)}</h2><p class="subtitle">${esc(dept.function||'—')} &nbsp;·&nbsp; Reporting Manager / HOD: <strong>${esc(dept.hod||'—')}</strong></p></div>
+      <div class="page-head__actions"><button class="btn" id="deptExport">⬇️ Download Excel</button><button class="btn btn--primary" id="deptAdd">+ Add Task</button></div>
+    </div>
+    <div class="stat-grid">
+      ${statCard('Total Tasks',s.total,null,'accent')}
+      ${statCard('Completed',s.completed,pct(s.rate)+' completion')}
+      ${statCard('In Progress',s.inProgress)}
+      ${statCard('Open',s.open)}
+      ${statCard('Overdue',s.overdue,null,s.overdue?'danger':null)}
+      ${statCard('Avg % Complete',pct(s.avg/100))}
+    </div>
+    <div class="filters">
+      <div class="field"><label>Employee</label>${selectHTML('fEmp',f.employee||'(All)',emps)}</div>
+      <div class="field"><label>Status</label>${selectHTML('fStatus',f.status||'(All)',SEED.statuses)}</div>
+      <div class="field"><label>Priority</label>${selectHTML('fPriority',f.priority||'(All)',SEED.priorities)}</div>
+      <div class="field"><label>Search</label><input id="fSearch" type="text" placeholder="Search tasks…" value="${esc(f.search||'')}"/></div>
+    </div>
+    <div class="panel"><div class="panel__head"><span>Task Register</span><span style="font-size:12px;color:var(--muted);font-weight:500">${tasks.length} task${tasks.length===1?'':'s'}</span></div>
+      ${taskTableHTML(tasks)}
+    </div>
+  </div>`;
+}
+function taskTableHTML(tasks){
+  if(!tasks.length) return `<div class="empty-state"><div class="empty-state__icon">📋</div><p>No tasks match the current filters.</p></div>`;
+  return `<div class="table-wrap"><table class="tasks"><thead><tr>
+    <th>Task ID</th><th>Employee</th><th>Description</th><th>Priority</th><th>Due Date</th><th>Status</th><th>% Complete</th><th>Project / Site</th><th>Dependency</th><th></th>
+  </tr></thead><tbody>
+  ${tasks.map(t=>{const od=isOverdue(t);return `<tr class="${od?'overdue':''}">
+    <td class="td-code">${esc(t.task_code||('#'+t.id))}</td>
+    <td>${esc(t.employee)}<div class="muted-cell" style="font-size:11px">${esc(t.manager||'')}</div></td>
+    <td class="td-desc">${esc(t.description)}${t.remarks?`<div class="muted-cell" style="font-size:11px;margin-top:3px">📝 ${esc(t.remarks)}</div>`:''}</td>
+    <td><span class="chip" style="background:${PRIORITY_COLORS[t.priority]||'#607d8b'}">${esc(t.priority)}</span></td>
+    <td class="muted-cell" style="white-space:nowrap">${fmtDate(t.due_date)}${od?'<span class="chip chip--overdue">OVERDUE</span>':''}</td>
+    <td><span class="chip" style="background:${STATUS_COLORS[t.status]||'#607d8b'}">${esc(t.status)}</span></td>
+    <td><div class="progress"><div class="progress__fill" style="width:${Math.max(0,Math.min(100,t.percent_complete||0))}%"></div></div><div class="progress-label">${t.percent_complete||0}%</div></td>
+    <td class="muted-cell">${esc(t.project_ref||'—')}</td>
+    <td class="muted-cell">${esc(t.dependency||'—')}</td>
+    <td><div class="row-actions"><button class="icon-btn" data-edit="${t.id}" title="Edit">✏️</button><button class="icon-btn" data-del="${t.id}" title="Delete">🗑️</button></div></td>
+  </tr>`;}).join('')}
+  </tbody></table></div>`;
+}
+
+/* ============================ Modal ============================ */
+function openModal(task,defaultDept){
+  const isEdit=!!task;
+  const t=task||{department:defaultDept||'',priority:'Medium',status:'Not Started',percent_complete:0};
+  const overlay=document.createElement('div'); overlay.className='modal-overlay';
+  overlay.innerHTML=`<div class="modal"><div class="modal__head"><h3>${isEdit?'Edit Task '+esc(t.task_code||''):'Add New Task'}</h3><button class="modal__close" data-close>×</button></div>
+    <form id="taskForm"><div class="modal__body"><div id="formError"></div><div class="form-grid">
+      <div class="field"><label>Department <span class="req">*</span></label><select name="department"><option value="">Select department…</option>${SEED.departments.map(d=>`<option value="${esc(d.name)}" ${d.name===t.department?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>Task ID</label><input name="task_code" value="${esc(t.task_code||'')}" placeholder="e.g. EPM-010"/></div>
+      <div class="field"><label>Employee <span class="req">*</span></label><input name="employee" value="${esc(t.employee||'')}" placeholder="Assignee name"/></div>
+      <div class="field"><label>Reporting Manager / HOD</label><input name="manager" value="${esc(t.manager||'')}" placeholder="Manager name"/></div>
+      <div class="field full"><label>Task Description <span class="req">*</span></label><textarea name="description" placeholder="Describe the task…">${esc(t.description||'')}</textarea></div>
+      <div class="field"><label>Priority</label><select name="priority">${SEED.priorities.map(p=>`<option ${p===t.priority?'selected':''}>${p}</option>`).join('')}</select></div>
+      <div class="field"><label>Status</label><select name="status">${SEED.statuses.map(st=>`<option ${st===t.status?'selected':''}>${st}</option>`).join('')}</select></div>
+      <div class="field"><label>Start Date</label><input type="date" name="start_date" value="${esc(t.start_date||'')}"/></div>
+      <div class="field"><label>Due Date</label><input type="date" name="due_date" value="${esc(t.due_date||'')}"/></div>
+      <div class="field"><label>% Complete</label><input type="number" name="percent_complete" min="0" max="100" value="${t.percent_complete||0}"/></div>
+      <div class="field"><label>Project / Site Reference</label><input name="project_ref" value="${esc(t.project_ref||'')}"/></div>
+      <div class="field full"><label>Dependency / Blocked By</label><input name="dependency" value="${esc(t.dependency||'')}"/></div>
+      <div class="field full"><label>Remarks</label><input name="remarks" value="${esc(t.remarks||'')}"/></div>
+    </div></div>
+    <div class="modal__foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn--primary">${isEdit?'Save Changes':'Create Task'}</button></div></form></div>`;
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  overlay.addEventListener('mousedown',e=>{if(e.target===overlay)close();});
+  overlay.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
+  $('#taskForm',overlay).addEventListener('submit',e=>{
+    e.preventDefault();
+    const fd=new FormData(e.target); const data={};
+    fd.forEach((v,k)=>data[k]=typeof v==='string'?v.trim():v);
+    const err=$('#formError',overlay);
+    if(!data.department){err.innerHTML='<div class="form-error">Please select a department.</div>';return;}
+    if(!data.employee){err.innerHTML='<div class="form-error">Employee name is required.</div>';return;}
+    if(!data.description){err.innerHTML='<div class="form-error">Task description is required.</div>';return;}
+    let p=Number(data.percent_complete); if(!isFinite(p)||p<0||p>100){err.innerHTML='<div class="form-error">% Complete must be between 0 and 100.</div>';return;}
+    data.percent_complete=Math.round(p);
+    if(isEdit){ Object.assign(task,data); toast('Task updated'); }
+    else { state.tasks.push({id:nextId(),...data}); toast('Task created'); }
+    saveTasks(); close(); render();
+  });
+}
+
+/* ============================ Wiring ============================ */
+function wire(){
+  document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>{state.view=b.getAttribute('data-nav');render();}));
+  const rb=$('#resetBtn'); if(rb) rb.addEventListener('click',resetData);
+  if(state.view==='dashboard'){
+    const dd=$('#dashDept'); if(dd) dd.addEventListener('change',e=>{state.dashFilters.department=e.target.value;state.dashFilters.employee='(All)';render();});
+    const de=$('#dashEmp'); if(de) de.addEventListener('change',e=>{state.dashFilters.employee=e.target.value;render();});
+    const dx=$('#dashExport'); if(dx) dx.addEventListener('click',()=>exportDashboard());
+  } else {
+    const name=state.view; const f=state.deptFilters[name]||(state.deptFilters[name]={});
+    const bind=(id,key,ev)=>{const el=$(id);if(el)el.addEventListener(ev||'change',e=>{f[key]=e.target.value;renderKeepFocus(id);});};
+    // selects re-render fully; search keeps focus
+    ['fEmp:employee','fStatus:status','fPriority:priority'].forEach(pair=>{const[id,key]=pair.split(':');const el=$('#'+id);if(el)el.addEventListener('change',e=>{f[key]=e.target.value;render();});});
+    const se=$('#fSearch'); if(se) se.addEventListener('input',e=>{f.search=e.target.value;liveFilter();});
+    const ax=$('#deptAdd'); if(ax) ax.addEventListener('click',()=>openModal(null,name));
+    const ex=$('#deptExport'); if(ex) ex.addEventListener('click',()=>exportDepartment(name));
+    document.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{const id=+b.getAttribute('data-edit');openModal(state.tasks.find(t=>t.id===id),name);}));
+    document.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{const id=+b.getAttribute('data-del');const t=state.tasks.find(x=>x.id===id);if(confirm('Delete task "'+(t.task_code||t.description.slice(0,40))+'"?')){state.tasks=state.tasks.filter(x=>x.id!==id);saveTasks();render();toast('Task deleted');}}));
+  }
+}
+function liveFilter(){
+  // Re-render just the task table + count without losing search focus
+  const name=state.view; const f=state.deptFilters[name]||{};
+  const tasks=applyFilters(state.tasks,{...f,department:name});
+  const panel=document.querySelectorAll('.panel');
+  const reg=panel[panel.length-1];
+  const head=reg.querySelector('.panel__head span:last-child');
+  if(head) head.textContent=tasks.length+' task'+(tasks.length===1?'':'s');
+  const wrap=reg.querySelector('.table-wrap'); const empty=reg.querySelector('.empty-state');
+  const html=taskTableHTML(tasks);
+  if(wrap) wrap.outerHTML=html; else if(empty) empty.outerHTML=html;
+  // re-bind row action buttons
+  reg.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{const id=+b.getAttribute('data-edit');openModal(state.tasks.find(t=>t.id===id),name);}));
+  reg.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{const id=+b.getAttribute('data-del');const t=state.tasks.find(x=>x.id===id);if(confirm('Delete task "'+(t.task_code||t.description.slice(0,40))+'"?')){state.tasks=state.tasks.filter(x=>x.id!==id);saveTasks();render();toast('Task deleted');}}));
+}
+function renderKeepFocus(){render();}
+
+/* ============================ XLSX writer (no dependencies) ============================ */
+const crcTable=(()=>{let c,t=[];for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(bytes){let c=0xFFFFFFFF;for(let i=0;i<bytes.length;i++)c=crcTable[(c^bytes[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function strBytes(s){return new TextEncoder().encode(s);}
+function zipStore(files){
+  const parts=[],central=[];let offset=0;
+  for(const f of files){
+    const nb=strBytes(f.name),data=f.bytes,crc=crc32(data);
+    const local=new Uint8Array(30+nb.length),dv=new DataView(local.buffer);
+    dv.setUint32(0,0x04034b50,true);dv.setUint16(4,20,true);dv.setUint16(6,0,true);dv.setUint16(8,0,true);
+    dv.setUint16(10,0,true);dv.setUint16(12,0x21,true);dv.setUint32(14,crc,true);
+    dv.setUint32(18,data.length,true);dv.setUint32(22,data.length,true);dv.setUint16(26,nb.length,true);dv.setUint16(28,0,true);
+    local.set(nb,30);parts.push(local,data);
+    const cd=new Uint8Array(46+nb.length),cv=new DataView(cd.buffer);
+    cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0,true);cv.setUint16(10,0,true);
+    cv.setUint16(12,0,true);cv.setUint16(14,0x21,true);cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);
+    cv.setUint16(28,nb.length,true);cv.setUint16(30,0,true);cv.setUint16(32,0,true);cv.setUint16(34,0,true);cv.setUint16(36,0,true);
+    cv.setUint32(38,0,true);cv.setUint32(42,offset,true);cd.set(nb,46);central.push(cd);
+    offset+=local.length+data.length;
+  }
+  const centralSize=central.reduce((a,c)=>a+c.length,0);
+  const end=new Uint8Array(22),ev=new DataView(end.buffer);
+  ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);
+  ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);ev.setUint16(20,0,true);
+  const all=[...parts,...central,end];const total=all.reduce((a,p)=>a+p.length,0);
+  const out=new Uint8Array(total);let p=0;for(const part of all){out.set(part,p);p+=part.length;}
+  return out;
+}
+function colLetter(n){let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
+const XLSX_COLS=[
+  {h:'Task ID',k:'task_code',w:12},{h:'Employee',k:'employee',w:18},{h:'Reporting Manager / HOD',k:'manager',w:22},
+  {h:'Task Description',k:'description',w:60},{h:'Priority',k:'priority',w:11},{h:'Start Date',k:'start_date',w:13},
+  {h:'Due Date',k:'due_date',w:13},{h:'Status',k:'status',w:14},{h:'% Complete',k:'percent_complete',w:11},
+  {h:'Project / Site Reference',k:'project_ref',w:26},{h:'Dependency / Blocked By',k:'dependency',w:28},{h:'Remarks',k:'remarks',w:28}
+];
+function cellXml(ref,val,style){
+  const s=style?` s="${style}"`:'';
+  if(typeof val==='number'&&isFinite(val)) return `<c r="${ref}"${s}><v>${val}</v></c>`;
+  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(val)}</t></is></c>`;
+}
+function sheetXml(deptName,meta,tasks){
+  const nCols=XLSX_COLS.length;
+  let rows='';
+  // row1 title, row2 subtitle, row3 blank, row4 header, data from row5
+  rows+=`<row r="1">${cellXml('A1','PGPL — '+deptName+' Department',2)}</row>`;
+  rows+=`<row r="2">${cellXml('A2','Function: '+(meta.function||'—')+'   |   HOD: '+(meta.hod||'—')+'   |   Tasks: '+tasks.length+'   |   Exported: '+todayISO(),3)}</row>`;
+  rows+=`<row r="3"></row>`;
+  rows+=`<row r="4">`+XLSX_COLS.map((c,i)=>cellXml(colLetter(i+1)+'4',c.h,1)).join('')+`</row>`;
+  tasks.forEach((t,ri)=>{
+    const r=ri+5;
+    rows+=`<row r="${r}">`+XLSX_COLS.map((c,i)=>{
+      let v=t[c.k]; if(c.k==='percent_complete') v=Number(t.percent_complete||0);
+      if(v==null) v='';
+      return cellXml(colLetter(i+1)+r,v);
+    }).join('')+`</row>`;
+  });
+  const cols=`<cols>`+XLSX_COLS.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c.w}" customWidth="1"/>`).join('')+`</cols>`;
+  const views=`<sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${views}${cols}<sheetData>${rows}</sheetData></worksheet>`;
+}
+const STYLES_XML=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FF135C32"/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1B7A43"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+function sanitizeSheetName(n){return n.replace(/[\[\]:*?\/\\]/g,' ').slice(0,31);}
+function buildXlsx(sheets){ // sheets:[{name,meta,tasks}]
+  const files=[];
+  const usedNames={};
+  const sheetMeta=sheets.map((s,i)=>{
+    let nm=sanitizeSheetName(s.name)||('Sheet'+(i+1));
+    while(usedNames[nm.toLowerCase()]) nm=nm.slice(0,28)+'_'+(i+1);
+    usedNames[nm.toLowerCase()]=1;
+    return {...s,displayName:nm,idx:i+1};
+  });
+  // content types
+  let ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>`;
+  sheetMeta.forEach(s=>{ct+=`<Override PartName="/xl/worksheets/sheet${s.idx}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`;});
+  ct+=`</Types>`;
+  files.push({name:'[Content_Types].xml',bytes:strBytes(ct)});
+  files.push({name:'_rels/.rels',bytes:strBytes(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`)});
+  // workbook
+  let wb=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>`;
+  sheetMeta.forEach(s=>{wb+=`<sheet name="${esc(s.displayName)}" sheetId="${s.idx}" r:id="rId${s.idx}"/>`;});
+  wb+=`</sheets></workbook>`;
+  files.push({name:'xl/workbook.xml',bytes:strBytes(wb)});
+  // workbook rels
+  let rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`;
+  sheetMeta.forEach(s=>{rels+=`<Relationship Id="rId${s.idx}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${s.idx}.xml"/>`;});
+  rels+=`<Relationship Id="rId${sheetMeta.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  files.push({name:'xl/_rels/workbook.xml.rels',bytes:strBytes(rels)});
+  files.push({name:'xl/styles.xml',bytes:strBytes(STYLES_XML)});
+  sheetMeta.forEach(s=>{files.push({name:`xl/worksheets/sheet${s.idx}.xml`,bytes:strBytes(sheetXml(s.name,s.meta,s.tasks))});});
+  return zipStore(files);
+}
+function downloadXlsx(filename,sheets){
+  const bytes=buildXlsx(sheets);
+  const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function exportDepartment(name){
+  const f=state.deptFilters[name]||{};
+  const tasks=applyFilters(state.tasks,{...f,department:name});
+  const meta=SEED.departments.find(d=>d.name===name)||{};
+  downloadXlsx('PGPL_'+name.replace(/[^A-Za-z0-9]+/g,'_')+'_'+todayISO()+'.xlsx',[{name,meta,tasks}]);
+  toast('Excel downloaded: '+name);
+}
+function exportDashboard(){
+  const f=state.dashFilters;
+  if(f.department && f.department!=='(All)'){ exportDeptFromDash(f.department); return; }
+  const sheets=SEED.departments.map(d=>({name:d.name,meta:d,tasks:applyFilters(state.tasks,{...f,department:d.name})}));
+  downloadXlsx('PGPL_All_Departments_'+todayISO()+'.xlsx',sheets);
+  toast('Excel downloaded: All Departments');
+}
+function exportDeptFromDash(name){
+  const f=state.dashFilters;
+  const tasks=applyFilters(state.tasks,{...f,department:name});
+  const meta=SEED.departments.find(d=>d.name===name)||{};
+  downloadXlsx('PGPL_'+name.replace(/[^A-Za-z0-9]+/g,'_')+'_'+todayISO()+'.xlsx',[{name,meta,tasks}]);
+  toast('Excel downloaded: '+name);
+}
+
+/* ============================ Boot ============================ */
+state.tasks=loadTasks();
+render();
+</script>
+</body>
+</html>
