@@ -1,0 +1,25 @@
+{
+  "name": "pgpl-task-management",
+  "version": "1.0.0",
+  "description": "PGPL Renewable Energy — Enterprise Task Management System",
+  "type": "module",
+  "scripts": {
+    "seed": "node server/seed.js",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "vite --config client/vite.config.js",
+    "dev": "concurrently -n server,client -c green,cyan \"npm:dev:server\" \"npm:dev:client\"",
+    "build": "vite build --config client/vite.config.js",
+    "start": "node server/index.js",
+    "postinstall": "npm --prefix client install"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "cors": "^2.8.5",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.0"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.1",
+    "vite": "^5.4.8"
+  }
+}
