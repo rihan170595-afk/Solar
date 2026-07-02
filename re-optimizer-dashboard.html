@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RE Optimizer Dashboard</title>
+<style>
+  :root {
+    /* Brand-neutral, WCAG-checked palette */
+    --bg: #0e1420;
+    --bg-2: #151d2c;
+    --panel: #17202f;
+    --panel-2: #1d283a;
+    --border: #26324a;
+    --border-soft: #1f2a3d;
+    --text: #e8edf6;
+    --text-dim: #9fb0c8;
+    --text-faint: #6c7c96;
+    --brand: #4f9cf9;
+    --brand-2: #2f6fd6;
+    /* categorical (solar/wind/hybrid/bess & statuses) */
+    --solar: #f5a524;
+    --wind: #38bdf8;
+    --hybrid: #a78bfa;
+    --bess: #34d399;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --info: #60a5fa;
+    --shadow: 0 6px 24px rgba(0,0,0,.35);
+    --radius: 12px;
+  }
+  html[data-theme="light"] {
+    --bg: #eef2f8;
+    --bg-2: #e6ebf3;
+    --panel: #ffffff;
+    --panel-2: #f4f7fb;
+    --border: #d7dfeb;
+    --border-soft: #e4e9f1;
+    --text: #16202f;
+    --text-dim: #4c5c73;
+    --text-faint: #7c8aa0;
+    --brand: #2f6fd6;
+    --brand-2: #245bb0;
+    --shadow: 0 6px 20px rgba(20,40,80,.10);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  a { color: var(--brand); text-decoration: none; }
+
+  /* Layout */
+  .app { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+  .sidebar {
+    background: var(--bg-2);
+    border-right: 1px solid var(--border);
+    padding: 18px 14px;
+    position: sticky; top: 0; align-self: start; height: 100vh;
+    overflow-y: auto;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; }
+  .brand .logo {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--solar), var(--brand));
+    display: grid; place-items: center; font-weight: 800; color: #0b1020; flex: none;
+  }
+  .brand .name { font-weight: 700; font-size: 15px; letter-spacing: .2px; }
+  .brand .sub { font-size: 11px; color: var(--text-faint); }
+
+  .nav-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--text-faint); padding: 14px 10px 6px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 11px;
+    padding: 9px 11px; border-radius: 9px; cursor: pointer;
+    color: var(--text-dim); font-weight: 500; margin-bottom: 2px;
+    border: 1px solid transparent; user-select: none;
+  }
+  .nav-item .ic { width: 18px; text-align: center; opacity: .95; }
+  .nav-item .badge {
+    margin-left: auto; font-size: 10.5px; background: var(--panel-2);
+    color: var(--text-dim); padding: 1px 7px; border-radius: 10px; border: 1px solid var(--border);
+  }
+  .nav-item:hover { background: var(--panel); color: var(--text); }
+  .nav-item.active { background: var(--panel); color: var(--text); border-color: var(--border); box-shadow: inset 3px 0 0 var(--brand); }
+
+  /* Main */
+  .main { padding: 0 26px 40px; }
+  .topbar {
+    display: flex; align-items: center; gap: 16px;
+    padding: 16px 0 14px; position: sticky; top: 0; background: var(--bg);
+    z-index: 5; border-bottom: 1px solid var(--border-soft); margin-bottom: 20px;
+  }
+  .topbar h1 { font-size: 19px; margin: 0; font-weight: 700; }
+  .topbar .crumb { color: var(--text-faint); font-size: 12px; }
+  .search {
+    margin-left: auto; display: flex; align-items: center; gap: 8px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 7px 12px; min-width: 240px;
+  }
+  .search input { background: transparent; border: none; color: var(--text); outline: none; width: 100%; font-size: 13px; }
+  .icon-btn {
+    background: var(--panel); border: 1px solid var(--border); color: var(--text-dim);
+    width: 36px; height: 36px; border-radius: 9px; cursor: pointer; font-size: 15px;
+  }
+  .icon-btn:hover { color: var(--text); }
+  .who { display: flex; align-items: center; gap: 9px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg,var(--brand),var(--hybrid)); display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 13px; }
+
+  .view { display: none; animation: fade .25s ease; }
+  .view.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px);} to {opacity:1; transform:none;} }
+
+  .section-title { font-size: 15px; font-weight: 700; margin: 4px 0 14px; display: flex; align-items: center; gap: 9px; }
+  .section-title .pill { font-size: 11px; font-weight: 600; color: var(--text-dim); background: var(--panel-2); border: 1px solid var(--border); padding: 2px 9px; border-radius: 20px; }
+
+  /* KPI tiles */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 15px 16px; position: relative; overflow: hidden;
+  }
+  .kpi .k-label { color: var(--text-dim); font-size: 12px; display: flex; align-items: center; gap: 7px; }
+  .kpi .k-val { font-size: 26px; font-weight: 800; margin-top: 8px; letter-spacing: -.5px; }
+  .kpi .k-foot { font-size: 11.5px; margin-top: 6px; color: var(--text-faint); }
+  .kpi .k-ic { position: absolute; right: 12px; top: 12px; font-size: 18px; opacity: .5; }
+  .trend-up { color: var(--ok); } .trend-down { color: var(--bad); }
+  .kpi::after { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background: var(--brand); opacity:.9; }
+  .kpi.solar::after { background: var(--solar); }
+  .kpi.wind::after { background: var(--wind); }
+  .kpi.hybrid::after { background: var(--hybrid); }
+  .kpi.bess::after { background: var(--bess); }
+  .kpi.ok::after { background: var(--ok); }
+  .kpi.warn::after { background: var(--warn); }
+
+  /* Cards / grid */
+  .grid { display: grid; gap: 18px; }
+  .cols-2 { grid-template-columns: 1.55fr 1fr; }
+  .cols-3 { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 1100px){ .cols-2, .cols-3 { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px; margin-bottom: 18px;
+  }
+  .card h3 { margin: 0 0 14px; font-size: 14px; font-weight: 700; display:flex; align-items:center; gap:8px; }
+  .card h3 .count { font-size: 11px; color: var(--text-dim); background: var(--panel-2); border:1px solid var(--border); padding: 1px 8px; border-radius: 20px; margin-left:auto; font-weight:600;}
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    text-align: left; color: var(--text-faint); font-weight: 600; font-size: 11px;
+    text-transform: uppercase; letter-spacing: .05em; padding: 8px 10px; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; background: var(--panel);
+  }
+  tbody td { padding: 10px; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+  tbody tr:hover { background: var(--panel-2); }
+  tbody tr:last-child td { border-bottom: none; }
+  .t-scroll { max-height: 460px; overflow: auto; }
+
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+    padding: 2px 9px; border-radius: 20px; border: 1px solid transparent; white-space: nowrap;
+  }
+  .tag::before { content:""; width:6px; height:6px; border-radius:50%; background: currentColor; }
+  .t-ok { color: var(--ok); background: rgba(52,211,153,.12); }
+  .t-warn { color: var(--warn); background: rgba(251,191,36,.12); }
+  .t-bad { color: var(--bad); background: rgba(248,113,113,.13); }
+  .t-info { color: var(--info); background: rgba(96,165,250,.13); }
+  .t-mute { color: var(--text-dim); background: var(--panel-2); }
+  .t-solar { color: var(--solar); background: rgba(245,165,36,.13); }
+  .t-wind { color: var(--wind); background: rgba(56,189,248,.13); }
+  .t-hybrid { color: var(--hybrid); background: rgba(167,139,250,.13); }
+  .t-bess { color: var(--bess); background: rgba(52,211,153,.13); }
+
+  .who-cell { display: flex; align-items: center; gap: 9px; }
+  .mini-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #0b1020; flex: none; }
+  .muted { color: var(--text-faint); }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* progress bar */
+  .bar { height: 7px; border-radius: 6px; background: var(--panel-2); overflow: hidden; min-width: 80px; }
+  .bar > i { display: block; height: 100%; border-radius: 6px; background: var(--brand); }
+
+  .btn {
+    background: var(--brand); color: #fff; border: none; padding: 8px 14px; border-radius: 8px;
+    font-weight: 600; font-size: 12.5px; cursor: pointer;
+  }
+  .btn.ghost { background: var(--panel); color: var(--text-dim); border: 1px solid var(--border); }
+  .btn:hover { filter: brightness(1.06); }
+  .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text-dim); cursor: pointer; }
+  .chip.on { color: var(--text); border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+
+  /* attendance summary */
+  .att-legend { display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--text-dim); margin-bottom:12px;}
+  .att-legend span::before{ content:""; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:middle;}
+  .att-p::before{background:var(--ok);} .att-l::before{background:var(--warn);} .att-a::before{background:var(--bad);} .att-w::before{background:var(--info);}
+
+  .dot-row { display:flex; gap:4px; }
+  .d { width: 15px; height: 15px; border-radius: 4px; }
+  .d.P{background:rgba(52,211,153,.85);} .d.L{background:rgba(251,191,36,.85);} .d.A{background:rgba(248,113,113,.85);} .d.W{background:rgba(96,165,250,.55);} .d.H{background:var(--panel-2);}
+
+  footer { color: var(--text-faint); font-size: 12px; text-align: center; padding-top: 26px; }
+  ::-webkit-scrollbar{width:10px;height:10px;} ::-webkit-scrollbar-thumb{background:var(--border);border-radius:8px;} ::-webkit-scrollbar-track{background:transparent;}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">RE</div>
+      <div>
+        <div class="name">RE Optimizer</div>
+        <div class="sub">Renewable Enterprise Suite</div>
+      </div>
+    </div>
+
+    <div class="nav-label">Overview</div>
+    <div class="nav-item active" data-view="overview"><span class="ic">▤</span> Dashboard</div>
+    <div class="nav-item" data-view="departments"><span class="ic">◫</span> Departments &amp; HODs <span class="badge">17</span></div>
+
+    <div class="nav-label">Modules</div>
+    <div class="nav-item" data-view="tenders"><span class="ic">◈</span> Tenders <span class="badge">12</span></div>
+    <div class="nav-item" data-view="nfa"><span class="ic">▦</span> NFA Documents <span class="badge">9</span></div>
+    <div class="nav-item" data-view="approvals"><span class="ic">✓</span> Approvals <span class="badge">7</span></div>
+    <div class="nav-item" data-view="timesheet"><span class="ic">◷</span> Timesheet / Attendance</div>
+    <div class="nav-item" data-view="projects"><span class="ic">☀</span> Projects <span class="badge">8</span></div>
+    <div class="nav-item" data-view="tasks"><span class="ic">☑</span> Task Manager</div>
+    <div class="nav-item" data-view="vendors"><span class="ic">⛬</span> Vendor Management</div>
+
+    <div class="nav-label">System</div>
+    <div class="nav-item" id="themeToggle"><span class="ic">◐</span> Toggle Theme</div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="crumb" id="crumb">Overview / Dashboard</div>
+        <h1 id="pageTitle">Executive Dashboard</h1>
+      </div>
+      <div class="search"><span>⌕</span><input id="globalSearch" placeholder="Search tenders, projects, vendors, tasks…" /></div>
+      <button class="icon-btn" title="Notifications">◔</button>
+      <div class="who">
+        <div class="avatar" id="userAv">VA</div>
+      </div>
+    </div>
+
+    <!-- ---------- OVERVIEW ---------- -->
+    <section class="view active" id="view-overview">
+      <div class="kpis">
+        <div class="kpi"><div class="k-label">Active Tenders</div><div class="k-val">12</div><div class="k-foot"><span class="trend-up">▲ 3</span> new this month</div><div class="k-ic">◈</div></div>
+        <div class="kpi warn"><div class="k-label">Pending Approvals</div><div class="k-val">7</div><div class="k-foot">2 overdue · 5 in queue</div><div class="k-ic">✓</div></div>
+        <div class="kpi ok"><div class="k-label">Live Capacity</div><div class="k-val">2,140 <span style="font-size:14px;font-weight:600;color:var(--text-dim)">MW</span></div><div class="k-foot"><span class="trend-up">▲ 320 MW</span> under construction</div><div class="k-ic">⚡</div></div>
+        <div class="kpi"><div class="k-label">Open NFAs</div><div class="k-val">9</div><div class="k-foot">₹ 148.6 Cr in review</div><div class="k-ic">▦</div></div>
+        <div class="kpi bess"><div class="k-label">Attendance Today</div><div class="k-val">94.2%</div><div class="k-foot">312 / 331 present</div><div class="k-ic">◷</div></div>
+        <div class="kpi hybrid"><div class="k-label">Open Tasks</div><div class="k-val">148</div><div class="k-foot">23 due this week</div><div class="k-ic">☑</div></div>
+      </div>
+
+      <div class="grid cols-2">
+        <div class="card">
+          <h3>Portfolio by Technology <span class="count">8 projects · 2,140 MW</span></h3>
+          <table>
+            <thead><tr><th>Technology</th><th>Projects</th><th>Capacity</th><th style="width:34%">Share</th></tr></thead>
+            <tbody id="techMix"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Approvals Awaiting Action <span class="count">7</span></h3>
+          <table><thead><tr><th>Item</th><th>Owner</th><th>Status</th></tr></thead><tbody id="ovApprovals"></tbody></table>
+        </div>
+      </div>
+
+      <div class="grid cols-2">
+        <div class="card">
+          <h3>Recent Tenders <span class="count">latest 5</span></h3>
+          <table><thead><tr><th>Tender</th><th>Client</th><th>Value</th><th>Stage</th></tr></thead><tbody id="ovTenders"></tbody></table>
+        </div>
+        <div class="card">
+          <h3>Department Task Load <span class="count">by dept</span></h3>
+          <table><thead><tr><th>Department</th><th>Open</th><th style="width:40%">Load</th></tr></thead><tbody id="ovDeptLoad"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- DEPARTMENTS ---------- -->
+    <section class="view" id="view-departments">
+      <div class="section-title">Departments &amp; Heads / Incharge <span class="pill">17 departments</span></div>
+      <div class="card">
+        <table>
+          <thead><tr><th style="width:56px">S.No</th><th>Department</th><th>Head / Incharge</th><th>Open Tasks</th><th>Pending Approvals</th><th>Headcount</th></tr></thead>
+          <tbody id="deptTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ---------- TENDERS ---------- -->
+    <section class="view" id="view-tenders">
+      <div class="section-title">Tenders <span class="pill">Business Development &amp; Commercial</span></div>
+      <div class="kpis">
+        <div class="kpi"><div class="k-label">Live Tenders</div><div class="k-val">12</div><div class="k-foot">₹ 4,820 Cr pipeline</div></div>
+        <div class="kpi ok"><div class="k-label">Submitted</div><div class="k-val">5</div><div class="k-foot">awaiting result</div></div>
+        <div class="kpi warn"><div class="k-label">Due &lt; 7 days</div><div class="k-val">3</div><div class="k-foot">action required</div></div>
+        <div class="kpi bess"><div class="k-label">Won YTD</div><div class="k-val">4</div><div class="k-foot">1,050 MW awarded</div></div>
+      </div>
+      <div class="toolbar">
+        <button class="btn">+ New Tender</button>
+        <span class="chip on">All</span><span class="chip">Solar</span><span class="chip">Wind</span><span class="chip">Hybrid</span><span class="chip">BESS</span>
+      </div>
+      <div class="card">
+        <h3>Tender Pipeline <span class="count">12 records</span></h3>
+        <div class="t-scroll">
+        <table><thead><tr><th>Ref</th><th>Tender / Scope</th><th>Client / Agency</th><th>Tech</th><th>Capacity</th><th>Value</th><th>Submit By</th><th>Owner</th><th>Stage</th></tr></thead>
+        <tbody id="tenderTable"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- NFA ---------- -->
+    <section class="view" id="view-nfa">
+      <div class="section-title">NFA Documents — Note for Approval <span class="pill">Finance &amp; Accounts</span></div>
+      <div class="kpis">
+        <div class="kpi"><div class="k-label">Open NFAs</div><div class="k-val">9</div><div class="k-foot">₹ 148.6 Cr</div></div>
+        <div class="kpi warn"><div class="k-label">Pending &gt; 5 days</div><div class="k-val">2</div><div class="k-foot">escalate</div></div>
+        <div class="kpi ok"><div class="k-label">Approved (M)</div><div class="k-val">21</div><div class="k-foot">this month</div></div>
+        <div class="kpi bad"><div class="k-label">Rejected</div><div class="k-val">3</div><div class="k-foot">re-work needed</div></div>
+      </div>
+      <div class="card">
+        <h3>Note for Approval Register <span class="count">9 open</span></h3>
+        <div class="t-scroll">
+        <table><thead><tr><th>NFA No.</th><th>Subject</th><th>Department</th><th>Amount</th><th>Raised By</th><th>Pending With</th><th>Age</th><th>Status</th></tr></thead>
+        <tbody id="nfaTable"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- APPROVALS ---------- -->
+    <section class="view" id="view-approvals">
+      <div class="section-title">Approvals — Delegation of Authority <span class="pill">Cross-department</span></div>
+      <div class="kpis">
+        <div class="kpi warn"><div class="k-label">Awaiting Me</div><div class="k-val">7</div><div class="k-foot">as approver</div></div>
+        <div class="kpi bad"><div class="k-label">Overdue</div><div class="k-val">2</div></div>
+        <div class="kpi ok"><div class="k-label">Approved (7d)</div><div class="k-val">18</div></div>
+        <div class="kpi"><div class="k-label">Avg. TAT</div><div class="k-val">1.8 <span style="font-size:14px;color:var(--text-dim)">d</span></div></div>
+      </div>
+      <div class="card">
+        <h3>Approval Queue <span class="count">by SLA</span></h3>
+        <div class="t-scroll">
+        <table><thead><tr><th>Request</th><th>Type</th><th>Department</th><th>Amount</th><th>Requested By</th><th>Current Approver</th><th>SLA</th><th>Status</th></tr></thead>
+        <tbody id="approvalTable"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- TIMESHEET ---------- -->
+    <section class="view" id="view-timesheet">
+      <div class="section-title">Timesheet — Employee Attendance <span class="pill">Human Resources</span></div>
+      <div class="kpis">
+        <div class="kpi ok"><div class="k-label">Present Today</div><div class="k-val">312</div><div class="k-foot">of 331</div></div>
+        <div class="kpi warn"><div class="k-label">On Leave</div><div class="k-val">14</div></div>
+        <div class="kpi bad"><div class="k-label">Absent</div><div class="k-val">5</div></div>
+        <div class="kpi"><div class="k-label">Avg. Hrs / Day</div><div class="k-val">8.4</div></div>
+      </div>
+      <div class="att-legend">
+        <span class="att-p">Present</span><span class="att-l">Late / Half</span><span class="att-a">Absent</span><span class="att-w">WFH</span>
+        <span style="margin-left:auto">Week of 29 Jun – 05 Jul 2026</span>
+      </div>
+      <div class="card">
+        <h3>Weekly Attendance Sheet <span class="count">sample roster</span></h3>
+        <div class="t-scroll">
+        <table><thead><tr><th>Employee</th><th>Department</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Hrs</th><th>%</th></tr></thead>
+        <tbody id="attTable"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- PROJECTS ---------- -->
+    <section class="view" id="view-projects">
+      <div class="section-title">Projects — Solar / Wind / Hybrid / BESS <span class="pill">Projects &amp; EPMO</span></div>
+      <div class="kpis">
+        <div class="kpi solar"><div class="k-label"><span style="color:var(--solar)">☀</span> Solar</div><div class="k-val">1,120 <span style="font-size:13px;color:var(--text-dim)">MW</span></div><div class="k-foot">4 projects</div></div>
+        <div class="kpi wind"><div class="k-label"><span style="color:var(--wind)">≋</span> Wind</div><div class="k-val">560 <span style="font-size:13px;color:var(--text-dim)">MW</span></div><div class="k-foot">2 projects</div></div>
+        <div class="kpi hybrid"><div class="k-label"><span style="color:var(--hybrid)">◇</span> Hybrid</div><div class="k-val">300 <span style="font-size:13px;color:var(--text-dim)">MW</span></div><div class="k-foot">1 project</div></div>
+        <div class="kpi bess"><div class="k-label"><span style="color:var(--bess)">▮</span> BESS</div><div class="k-val">160 <span style="font-size:13px;color:var(--text-dim)">MWh</span></div><div class="k-foot">1 project</div></div>
+      </div>
+      <div class="toolbar">
+        <span class="chip on">All</span><span class="chip">Solar</span><span class="chip">Wind</span><span class="chip">Hybrid</span><span class="chip">BESS</span>
+      </div>
+      <div class="card">
+        <h3>Project Portfolio <span class="count">8 projects · 2,140 MW</span></h3>
+        <div class="t-scroll">
+        <table><thead><tr><th>Project</th><th>Tech</th><th>Location</th><th>Capacity</th><th>PM</th><th>COD</th><th style="width:22%">Progress</th><th>Health</th></tr></thead>
+        <tbody id="projectTable"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- TASKS ---------- -->
+    <section class="view" id="view-tasks">
+      <div class="section-title">Task Manager — All Departments <span class="pill">Enterprise-wide</span></div>
+      <div class="kpis">
+        <div class="kpi"><div class="k-label">Open Tasks</div><div class="k-val">148</div></div>
+        <div class="kpi warn"><div class="k-label">Due This Week</div><div class="k-val">23</div></div>
+        <div class="kpi bad"><div class="k-label">Overdue</div><div class="k-val">9</div></div>
+        <div class="kpi ok"><div class="k-label">Completed (M)</div><div class="k-val">211</div></div>
+      </div>
+      <div class="toolbar">
+        <button class="btn">+ New Task</button>
+        <span class="chip on">All Depts</span><span class="chip">Projects</span><span class="chip">Procurement</span><span class="chip">Finance</span><span class="chip">Legal</span><span class="chip">Design</span>
+      </div>
+      <div class="card">
+        <h3>Task Board <span class="count">14 shown</span></h3>
+        <div class="t-scroll">
+        <table><thead><tr><th>Task</th><th>Department</th><th>Assignee</th><th>Priority</th><th>Due</th><th style="width:16%">Progress</th><th>Status</th></tr></thead>
+        <tbody id="taskTable"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- VENDORS ---------- -->
+    <section class="view" id="view-vendors">
+      <div class="section-title">Vendor Management — Procurement <span class="pill">Major &amp; Minor Line Items</span></div>
+      <div class="kpis">
+        <div class="kpi"><div class="k-label">Active Vendors</div><div class="k-val">86</div></div>
+        <div class="kpi ok"><div class="k-label">Open POs</div><div class="k-val">54</div><div class="k-foot">₹ 962 Cr</div></div>
+        <div class="kpi warn"><div class="k-label">RFQs in Float</div><div class="k-val">11</div></div>
+        <div class="kpi bad"><div class="k-label">Deliveries Delayed</div><div class="k-val">6</div></div>
+      </div>
+      <div class="toolbar">
+        <span class="chip on">All Items</span><span class="chip">Major Line Items</span><span class="chip">Minor Line Items</span>
+        <span style="width:1px;height:22px;background:var(--border);margin:0 4px"></span>
+        <span class="chip">Solar</span><span class="chip">Wind</span><span class="chip">Hybrid</span><span class="chip">BESS</span>
+      </div>
+      <div class="card">
+        <h3>Procurement Line Items &amp; Vendors <span class="count">15 shown</span></h3>
+        <div class="t-scroll">
+        <table><thead><tr><th>Line Item</th><th>Category</th><th>Project / Tech</th><th>Vendor</th><th>PO Value</th><th>Delivery</th><th>Status</th></tr></thead>
+        <tbody id="vendorTable"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <footer>RE Optimizer Dashboard · Demonstration build with representative sample data · <span id="stamp"></span></footer>
+  </main>
+</div>
+
+<script>
+/* ---------------- DATA ---------------- */
+const departments = [
+  ["Admin","Sandeep Balakrishnan",6,1,18],
+  ["Asset Management","Ajay Jeyagopi",9,2,22],
+  ["Business Development & Commercial & Corporate Affairs","Naveen Somasundaram",14,3,16],
+  ["Company Secretary","Shikha",4,1,5],
+  ["Design & Engineering","Rajnish Chaudhary",21,2,28],
+  ["EPMO","Harish",17,1,12],
+  ["Finance & Accounts","Uttam Verma",12,4,24],
+  ["Human Resources","Pushkar Choudhary",8,0,14],
+  ["Insurance & Risk Assessment","Naveen Boppana",5,1,7],
+  ["IT & SAP","Krunal Sidhpura",11,1,15],
+  ["Land-Acquisition & PD","Kajal Sarkar",13,2,19],
+  ["Legal","WVS Raja Rajeshwari",9,3,11],
+  ["MAG","Tarun Sarawagi",6,0,9],
+  ["Procurement","C.B.Jayarajan",16,2,21],
+  ["Projects","Ajay Jeyagopi · Naveen Boppana · Devesh Mishra",23,3,64],
+  ["QHSE","Saravana Kumar",7,1,17],
+  ["CEO's Office","Vijay Anand",4,2,6],
+];
+
+const techMix = [
+  ["Solar","t-solar",4,1120,"solar"],
+  ["Wind","t-wind",2,560,"wind"],
+  ["Hybrid","t-hybrid",1,300,"hybrid"],
+  ["BESS","t-bess",1,160,"bess"],
+];
+
+const tenders = [
+  ["TDR-2601","500 MW ISTS Solar EPC","SECI","Solar","t-solar","500 MW","₹ 1,850 Cr","10 Jul 2026","Naveen Somasundaram","Bidding","t-info"],
+  ["TDR-2602","300 MW Wind IPP","NTPC REL","Wind","t-wind","300 MW","₹ 1,620 Cr","04 Jul 2026","Naveen Somasundaram","Due Soon","t-warn"],
+  ["TDR-2603","250 MW Solar + 100 MWh BESS","GUVNL","Hybrid","t-hybrid","250 MW","₹ 1,180 Cr","22 Jul 2026","BD Team","Prep","t-mute"],
+  ["TDR-2604","150 MWh Standalone BESS","SJVN","BESS","t-bess","150 MWh","₹ 640 Cr","28 Jun 2026","BD Team","Submitted","t-ok"],
+  ["TDR-2605","400 MW FDRE RTC Power","SECI","Hybrid","t-hybrid","400 MW","₹ 2,050 Cr","15 Jul 2026","Naveen Somasundaram","Bidding","t-info"],
+  ["TDR-2606","200 MW Solar Ground Mount","MSEDCL","Solar","t-solar","200 MW","₹ 720 Cr","08 Jul 2026","BD Team","Due Soon","t-warn"],
+  ["TDR-2607","120 MW Wind Repowering","Adani","Wind","t-wind","120 MW","₹ 690 Cr","01 Aug 2026","BD Team","Prep","t-mute"],
+  ["TDR-2608","350 MW C&I Open Access Solar","Private OA","Solar","t-solar","350 MW","₹ 1,260 Cr","18 Jul 2026","BD Team","Bidding","t-info"],
+  ["TDR-2609","80 MWh BESS Frequency Reg.","POSOCO","BESS","t-bess","80 MWh","₹ 360 Cr","26 Jun 2026","BD Team","Submitted","t-ok"],
+  ["TDR-2610","600 MW Hybrid RE Park","REMCL","Hybrid","t-hybrid","600 MW","₹ 2,940 Cr","30 Jul 2026","Naveen Somasundaram","Prep","t-mute"],
+  ["TDR-2611","180 MW Rooftop Solar Aggregation","PSPCL","Solar","t-solar","180 MW","₹ 610 Cr","12 Jul 2026","BD Team","Bidding","t-info"],
+  ["TDR-2612","220 MW Wind ISTS","SECI","Wind","t-wind","220 MW","₹ 1,190 Cr","20 Jul 2026","BD Team","Prep","t-mute"],
+];
+
+const nfa = [
+  ["NFA-1042","Award of Solar Module Supply – 500 MW","Procurement","₹ 42.5 Cr","C.B.Jayarajan","Uttam Verma","2d","In Review","t-info"],
+  ["NFA-1043","Land Payment Tranche – Bhadla Site","Land-Acquisition & PD","₹ 18.2 Cr","Kajal Sarkar","CEO's Office","6d","Pending","t-warn"],
+  ["NFA-1044","Insurance Renewal – EPC Package","Insurance & Risk Assessment","₹ 3.4 Cr","Naveen Boppana","Uttam Verma","1d","In Review","t-info"],
+  ["NFA-1045","BESS Container Procurement","Procurement","₹ 26.8 Cr","C.B.Jayarajan","Uttam Verma","3d","In Review","t-info"],
+  ["NFA-1046","Legal Retainer – Litigation Support","Legal","₹ 0.9 Cr","WVS Raja Rajeshwari","Uttam Verma","4d","Pending","t-warn"],
+  ["NFA-1047","SAP License Expansion","IT & SAP","₹ 2.1 Cr","Krunal Sidhpura","Uttam Verma","1d","In Review","t-info"],
+  ["NFA-1048","Wind Turbine Advance – 300 MW","Procurement","₹ 48.0 Cr","C.B.Jayarajan","CEO's Office","7d","Escalated","t-bad"],
+  ["NFA-1049","QHSE Audit & Certification","QHSE","₹ 0.6 Cr","Saravana Kumar","Uttam Verma","0d","In Review","t-info"],
+  ["NFA-1050","Design Consultancy – Hybrid Park","Design & Engineering","₹ 6.1 Cr","Rajnish Chaudhary","Uttam Verma","2d","In Review","t-info"],
+];
+
+const approvals = [
+  ["Capex – EPC Mobilization Advance","Capex","Projects","₹ 55.0 Cr","Devesh Mishra","Vijay Anand","Overdue 2d","Overdue","t-bad"],
+  ["Vendor Onboarding – Inverter OEM","Procurement","Procurement","—","C.B.Jayarajan","Uttam Verma","Due today","Pending","t-warn"],
+  ["Leave Encashment Policy Change","HR Policy","Human Resources","—","Pushkar Choudhary","Vijay Anand","2 days","In Queue","t-info"],
+  ["Bank Guarantee – SECI Tender","Finance","Finance & Accounts","₹ 12.5 Cr","Uttam Verma","Vijay Anand","Overdue 1d","Overdue","t-bad"],
+  ["Land Registration – Rajasthan Parcel","Legal","Land-Acquisition & PD","₹ 8.4 Cr","Kajal Sarkar","WVS Raja Rajeshwari","3 days","In Queue","t-info"],
+  ["Design Change – Tracker Foundation","Engineering","Design & Engineering","₹ 1.9 Cr","Rajnish Chaudhary","Ajay Jeyagopi","1 day","Pending","t-warn"],
+  ["Insurance Claim – Transit Damage","Insurance","Insurance & Risk Assessment","₹ 0.7 Cr","Naveen Boppana","Uttam Verma","4 days","In Queue","t-info"],
+];
+
+const attendance = [
+  ["Rajnish Chaudhary","Design & Engineering",["P","P","P","L","P","W"],"46.5","96"],
+  ["C.B.Jayarajan","Procurement",["P","P","P","P","P","H"],"42.0","100"],
+  ["Devesh Mishra","Projects",["P","W","P","P","P","P"],"47.0","98"],
+  ["Kajal Sarkar","Land-Acquisition & PD",["P","P","A","P","P","H"],"38.0","83"],
+  ["Uttam Verma","Finance & Accounts",["P","P","P","P","L","H"],"43.5","96"],
+  ["Krunal Sidhpura","IT & SAP",["W","P","P","P","P","H"],"41.0","100"],
+  ["Pushkar Choudhary","Human Resources",["P","P","P","P","P","H"],"42.5","100"],
+  ["Saravana Kumar","QHSE",["P","A","P","P","P","P"],"40.0","83"],
+  ["Naveen Somasundaram","Business Development","P,P,P,W,P,H".split(","),"44.0","100"],
+  ["Tarun Sarawagi","MAG",["P","P","L","P","A","H"],"36.5","79"],
+  ["Shikha","Company Secretary",["P","P","P","P","P","H"],"42.0","100"],
+  ["Naveen Boppana","Insurance & Risk",["P","P","P","W","P","H"],"43.0","100"],
+];
+
+const projects = [
+  ["Bhadla Solar Park","Solar","t-solar","Rajasthan","400 MW","Devesh Mishra","Q4 2026",78,"On Track","t-ok"],
+  ["Kutch Wind Farm","Wind","t-wind","Gujarat","300 MW","Naveen Boppana","Q2 2027",54,"On Track","t-ok"],
+  ["Ananthapur Solar","Solar","t-solar","Andhra Pradesh","320 MW","Ajay Jeyagopi","Q3 2026",88,"On Track","t-ok"],
+  ["Tuticorin Hybrid Park","Hybrid","t-hybrid","Tamil Nadu","300 MW","Devesh Mishra","Q1 2027",41,"At Risk","t-warn"],
+  ["Jaisalmer Wind","Wind","t-wind","Rajasthan","260 MW","Naveen Boppana","Q4 2027",29,"On Track","t-ok"],
+  ["Pavagada Solar Ext.","Solar","t-solar","Karnataka","250 MW","Ajay Jeyagopi","Q2 2027",33,"On Track","t-ok"],
+  ["Rajkot BESS","BESS","t-bess","Gujarat","160 MWh","Devesh Mishra","Q4 2026",62,"Delayed","t-bad"],
+  ["Bikaner Solar","Solar","t-solar","Rajasthan","150 MW","Ajay Jeyagopi","Q3 2027",12,"On Track","t-ok"],
+];
+
+const tasks = [
+  ["Finalize module technical spec – 500 MW","Design & Engineering","Rajnish Chaudhary","High","05 Jul 2026",70,"In Progress","t-info"],
+  ["Float RFQ for HT cables","Procurement","C.B.Jayarajan","High","03 Jul 2026",40,"In Progress","t-info"],
+  ["SECI tender BG submission","Finance & Accounts","Uttam Verma","Critical","02 Jul 2026",90,"Due","t-warn"],
+  ["Land mutation – Bhadla parcel 7","Land-Acquisition & PD","Kajal Sarkar","Medium","10 Jul 2026",55,"In Progress","t-info"],
+  ["Wind resource assessment report","Projects","Naveen Boppana","High","08 Jul 2026",60,"In Progress","t-info"],
+  ["QHSE audit closure – Kutch","QHSE","Saravana Kumar","Medium","28 Jun 2026",100,"Overdue","t-bad"],
+  ["SAP PM module rollout","IT & SAP","Krunal Sidhpura","Low","20 Jul 2026",25,"In Progress","t-info"],
+  ["Board deck – Q2 review","CEO's Office","Vijay Anand","High","06 Jul 2026",45,"In Progress","t-info"],
+  ["Litigation reply – transmission ROW","Legal","WVS Raja Rajeshwari","High","04 Jul 2026",30,"Due","t-warn"],
+  ["Insurance policy mapping – BESS","Insurance & Risk Assessment","Naveen Boppana","Medium","12 Jul 2026",50,"In Progress","t-info"],
+  ["Vendor performance scorecard","Procurement","C.B.Jayarajan","Low","15 Jul 2026",20,"In Progress","t-info"],
+  ["Payroll processing – June","Human Resources","Pushkar Choudhary","Medium","01 Jul 2026",100,"Done","t-ok"],
+  ["Tracker foundation redesign","Design & Engineering","Rajnish Chaudhary","High","09 Jul 2026",35,"In Progress","t-info"],
+  ["Asset handover – Pavagada Ph1","Asset Management","Ajay Jeyagopi","Medium","18 Jul 2026",15,"In Progress","t-info"],
+];
+
+const vendors = [
+  ["Solar PV Modules (Bifacial 580Wp)","Major","Bhadla Solar / Solar","t-solar","Waaree Energies","₹ 312 Cr","Aug 2026","On Track","t-ok"],
+  ["String Inverters 250kW","Major","Bhadla Solar / Solar","t-solar","Sungrow India","₹ 58 Cr","Jul 2026","On Track","t-ok"],
+  ["Wind Turbine Generators 3.0 MW","Major","Kutch Wind / Wind","t-wind","Suzlon Energy","₹ 420 Cr","Q1 2027","On Track","t-ok"],
+  ["BESS Containers (LFP 20ft)","Major","Rajkot BESS / BESS","t-bess","Trina Storage","₹ 148 Cr","Oct 2026","Delayed","t-bad"],
+  ["Power Transformers 220/33kV","Major","Tuticorin Hybrid / Hybrid","t-hybrid","CG Power","₹ 44 Cr","Sep 2026","On Track","t-ok"],
+  ["HT XLPE Cables 33kV","Major","Ananthapur Solar / Solar","t-solar","Polycab India","₹ 36 Cr","Jul 2026","In Transit","t-info"],
+  ["Solar Trackers (Single-axis)","Major","Bikaner Solar / Solar","t-solar","Nextracker","₹ 96 Cr","Nov 2026","On Track","t-ok"],
+  ["SCADA & Monitoring System","Minor","Tuticorin Hybrid / Hybrid","t-hybrid","ABB India","₹ 8.4 Cr","Aug 2026","On Track","t-ok"],
+  ["Module Mounting Structure","Major","Pavagada Solar / Solar","t-solar","Mahindra Susten","₹ 52 Cr","Sep 2026","On Track","t-ok"],
+  ["Earthing & Lightning Protection","Minor","Bhadla Solar / Solar","t-solar","Ashlok Safe","₹ 2.1 Cr","Jul 2026","Delayed","t-bad"],
+  ["Combiner Boxes & DC Cables","Minor","Ananthapur Solar / Solar","t-solar","KEI Industries","₹ 6.8 Cr","Aug 2026","In Transit","t-info"],
+  ["Met Mast & Sensors","Minor","Jaisalmer Wind / Wind","t-wind","NRG Systems","₹ 1.4 Cr","Jul 2026","On Track","t-ok"],
+  ["Fire Suppression (BESS)","Minor","Rajkot BESS / BESS","t-bess","Ceasefire Ind.","₹ 3.2 Cr","Sep 2026","On Track","t-ok"],
+  ["Control Room DG Set 500kVA","Minor","Kutch Wind / Wind","t-wind","Cummins India","₹ 2.6 Cr","Aug 2026","In Transit","t-info"],
+  ["Security & CCTV","Minor","Tuticorin Hybrid / Hybrid","t-hybrid","Hikvision India","₹ 1.1 Cr","Sep 2026","On Track","t-ok"],
+];
+
+/* ---------------- HELPERS ---------------- */
+const el = s => document.querySelector(s);
+const AVCOLORS = ['#4f9cf9','#f5a524','#a78bfa','#34d399','#38bdf8','#fb7185','#fbbf24','#60a5fa'];
+function initials(n){ const p=n.replace(/·.*/,'').trim().split(/\s+/); return ((p[0]||'')[0]||'')+((p[1]||'')[0]||''); }
+function avatar(name){ const c = AVCOLORS[name.length % AVCOLORS.length]; return `<span class="mini-av" style="background:${c}">${initials(name).toUpperCase()}</span>`; }
+function whoCell(name){ return `<div class="who-cell">${avatar(name)}<span>${name}</span></div>`; }
+function tag(text,cls){ return `<span class="tag ${cls}">${text}</span>`; }
+function progress(p){ const c = p>=90?'var(--ok)': p>=50?'var(--brand)':'var(--warn)'; return `<div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1"><i style="width:${p}%;background:${c}"></i></div><span class="num muted" style="font-size:11px">${p}%</span></div>`; }
+function rows(tbody, data){ el(tbody).innerHTML = data.join(''); }
+
+/* ---------------- RENDER ---------------- */
+// Overview tech mix
+const totalMW = techMix.reduce((a,t)=>a+t[3],0);
+rows('#techMix', techMix.map(t=>`<tr>
+  <td>${tag(t[0],t[1])}</td><td class="num">${t[2]}</td><td class="num">${t[3].toLocaleString()} MW</td>
+  <td><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1"><i style="width:${Math.round(t[3]/totalMW*100)}%;background:var(--${t[4]})"></i></div><span class="num muted" style="font-size:11px">${Math.round(t[3]/totalMW*100)}%</span></div></td></tr>`));
+
+rows('#ovApprovals', approvals.slice(0,5).map(a=>`<tr><td>${a[0]}</td><td class="muted">${a[4]}</td><td>${tag(a[7],a[8])}</td></tr>`));
+rows('#ovTenders', tenders.slice(0,5).map(t=>`<tr><td>${t[1]}</td><td class="muted">${t[2]}</td><td class="num">${t[6]}</td><td>${tag(t[9],t[10])}</td></tr>`));
+
+const deptLoadSorted = [...departments].sort((a,b)=>b[2]-a[2]).slice(0,7);
+const maxLoad = deptLoadSorted[0][2];
+rows('#ovDeptLoad', deptLoadSorted.map(d=>`<tr><td>${d[0].length>34?d[0].slice(0,34)+'…':d[0]}</td><td class="num">${d[2]}</td>
+  <td><div class="bar"><i style="width:${Math.round(d[2]/maxLoad*100)}%"></i></div></td></tr>`));
+
+// Departments
+rows('#deptTable', departments.map((d,i)=>`<tr>
+  <td class="num muted">${i+1}</td>
+  <td>${d[0]}</td>
+  <td>${whoCell(d[1])}</td>
+  <td class="num">${d[2]}</td>
+  <td class="num">${d[3]?tag(d[3],'t-warn'):'<span class="muted">0</span>'}</td>
+  <td class="num muted">${d[4]}</td></tr>`));
+
+// Tenders
+rows('#tenderTable', tenders.map(t=>`<tr>
+  <td class="num muted">${t[0]}</td><td>${t[1]}</td><td class="muted">${t[2]}</td>
+  <td>${tag(t[3],t[4])}</td><td class="num">${t[5]}</td><td class="num">${t[6]}</td>
+  <td class="num muted">${t[7]}</td><td>${t[8]}</td><td>${tag(t[9],t[10])}</td></tr>`));
+
+// NFA
+rows('#nfaTable', nfa.map(n=>`<tr>
+  <td class="num muted">${n[0]}</td><td>${n[1]}</td><td class="muted">${n[2]}</td><td class="num">${n[3]}</td>
+  <td>${n[4]}</td><td>${n[5]}</td><td class="num">${n[6]}</td><td>${tag(n[7],n[8])}</td></tr>`));
+
+// Approvals
+rows('#approvalTable', approvals.map(a=>`<tr>
+  <td>${a[0]}</td><td class="muted">${a[1]}</td><td class="muted">${a[2]}</td><td class="num">${a[3]}</td>
+  <td>${a[4]}</td><td>${a[5]}</td><td class="num muted">${a[6]}</td><td>${tag(a[7],a[8])}</td></tr>`));
+
+// Attendance
+function attCell(v){ const map={P:'Present',L:'Late',A:'Absent',W:'WFH',H:'Holiday'}; return `<td title="${map[v]||v}"><span class="d ${v}" style="display:inline-block"></span></td>`; }
+rows('#attTable', attendance.map(r=>`<tr>
+  <td>${whoCell(r[0])}</td><td class="muted">${r[1]}</td>
+  ${r[2].map(attCell).join('')}
+  <td class="num">${r[3]}</td><td class="num">${r[4]}%</td></tr>`));
+
+// Projects
+rows('#projectTable', projects.map(p=>`<tr>
+  <td>${p[0]}</td><td>${tag(p[1],p[2])}</td><td class="muted">${p[3]}</td><td class="num">${p[4]}</td>
+  <td>${whoCell(p[5])}</td><td class="num muted">${p[6]}</td><td>${progress(p[7])}</td><td>${tag(p[8],p[9])}</td></tr>`));
+
+// Tasks
+function prio(p){ const m={Critical:'t-bad',High:'t-warn',Medium:'t-info',Low:'t-mute'}; return tag(p,m[p]||'t-mute'); }
+rows('#taskTable', tasks.map(t=>`<tr>
+  <td>${t[0]}</td><td class="muted">${t[1]}</td><td>${whoCell(t[2])}</td><td>${prio(t[3])}</td>
+  <td class="num muted">${t[4]}</td><td>${progress(t[5])}</td><td>${tag(t[6],t[7])}</td></tr>`));
+
+// Vendors
+rows('#vendorTable', vendors.map(v=>`<tr>
+  <td>${v[0]}</td><td>${v[1]==='Major'?tag('Major','t-info'):tag('Minor','t-mute')}</td>
+  <td>${tag(v[2].split(' / ')[1],v[3])}<span class="muted" style="font-size:11px"> · ${v[2].split(' / ')[0]}</span></td>
+  <td>${v[4]}</td><td class="num">${v[5]}</td><td class="num muted">${v[6]}</td><td>${tag(v[7],v[8])}</td></tr>`));
+
+/* ---------------- NAVIGATION ---------------- */
+const titles = {
+  overview:["Overview / Dashboard","Executive Dashboard"],
+  departments:["Overview / Departments","Departments & HODs"],
+  tenders:["Modules / Tenders","Tenders"],
+  nfa:["Modules / NFA Documents","NFA Documents"],
+  approvals:["Modules / Approvals","Approvals"],
+  timesheet:["Modules / Timesheet","Timesheet — Employee Attendance"],
+  projects:["Modules / Projects","Projects — Solar / Wind / Hybrid / BESS"],
+  tasks:["Modules / Task Manager","Task Manager — All Departments"],
+  vendors:["Modules / Vendor Management","Vendor Management — Procurement"],
+};
+document.querySelectorAll('.nav-item[data-view]').forEach(item=>{
+  item.addEventListener('click',()=>{
+    const v = item.dataset.view;
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    item.classList.add('active');
+    document.querySelectorAll('.view').forEach(s=>s.classList.remove('active'));
+    el('#view-'+v).classList.add('active');
+    el('#crumb').textContent = titles[v][0];
+    el('#pageTitle').textContent = titles[v][1];
+    window.scrollTo({top:0,behavior:'smooth'});
+  });
+});
+
+// chips toggle (visual filter demo)
+document.addEventListener('click',e=>{
+  if(e.target.classList.contains('chip')){
+    const sibs = e.target.parentElement.querySelectorAll('.chip');
+    sibs.forEach(c=>c.classList.remove('on'));
+    e.target.classList.add('on');
+  }
+});
+
+// theme toggle
+el('#themeToggle').addEventListener('click',()=>{
+  const h = document.documentElement;
+  h.setAttribute('data-theme', h.getAttribute('data-theme')==='dark'?'light':'dark');
+});
+
+// global search (filters visible table rows in active view)
+el('#globalSearch').addEventListener('input',e=>{
+  const q = e.target.value.toLowerCase();
+  const view = document.querySelector('.view.active');
+  view.querySelectorAll('tbody tr').forEach(tr=>{
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+
+el('#stamp').textContent = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+</script>
+</body>
+</html>
